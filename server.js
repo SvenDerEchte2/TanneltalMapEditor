@@ -11,6 +11,7 @@ const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('he
 const DB = process.env.DATABASE_URL;
 const MAX_BILD = 40 * 1024 * 1024;
 const TYPEN = ['strasse', 'nummer', 'ort', 'gebaeude', 'wasser'];
+const LINIEN = ['l_strasse', 'l_bund', 'l_bahn'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 if (!DB) { console.error('DATABASE_URL fehlt.'); process.exit(1); }
@@ -35,6 +36,7 @@ async function tabellenAnlegen() {
       von text not null default '',
       geaendert timestamptz not null default now()
     );
+    alter table schilder add column if not exists linie jsonb;
     create table if not exists kartenbild (
       id int primary key check (id = 1),
       version bigint not null,
@@ -98,16 +100,26 @@ async function jsonKoerper(req, max = 64 * 1024) {
 function pruefen(s, id) {
   const zahl = (v, a, b) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
   const text = typeof s.text === 'string' ? s.text.trim() : '';
-  if (!UUID.test(id || '') || !TYPEN.includes(s.typ) || !text || text.length > 80 ||
+  const istLinie = LINIEN.includes(s.typ);
+  if (istLinie) {
+    const l = s.linie || {};
+    if (!Array.isArray(l.punkte) || l.punkte.length < 2 || l.punkte.length > 500 ||
+        !l.punkte.every(p => Array.isArray(p) && p.length === 2 && zahl(p[0], 0, 1) && zahl(p[1], 0, 1)) ||
+        !zahl(l.abstand, 20, 1000) || !zahl(l.breite, 0, 30))
+      throw new Fehler(400, 'Ungültige Linie.');
+    s = { ...s, x: l.punkte[0][0], y: l.punkte[0][1], drehung: 0 };
+  }
+  if (!UUID.test(id || '') || !(istLinie || TYPEN.includes(s.typ)) || (!text && !istLinie) || text.length > 80 ||
       !zahl(s.x, 0, 1) || !zahl(s.y, 0, 1) || !zahl(s.drehung, -180, 180) || !zahl(s.groesse, 2, 80))
     throw new Fehler(400, 'Ungültige Beschriftung.');
-  return { id, typ: s.typ, text, x: s.x, y: s.y, drehung: s.drehung, groesse: s.groesse };
+  return { id, typ: s.typ, text, x: s.x, y: s.y, drehung: s.drehung, groesse: s.groesse,
+    linie: istLinie ? { punkte: s.linie.punkte, abstand: s.linie.abstand, breite: s.linie.breite, glatt: s.linie.glatt !== false } : null };
 }
 const speichern = (db, s, von) => db.query(
-  `insert into schilder (id, typ, text, x, y, drehung, groesse, von) values ($1,$2,$3,$4,$5,$6,$7,$8)
-   on conflict (id) do update set typ=$2, text=$3, x=$4, y=$5, drehung=$6, groesse=$7, von=$8, geaendert=now()`,
-  [s.id, s.typ, s.text, s.x, s.y, s.drehung, s.groesse, von]);
-const SPALTEN = 'id, typ, text, x, y, drehung, groesse, von';
+  `insert into schilder (id, typ, text, x, y, drehung, groesse, von, linie) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+   on conflict (id) do update set typ=$2, text=$3, x=$4, y=$5, drehung=$6, groesse=$7, von=$8, linie=$9, geaendert=now()`,
+  [s.id, s.typ, s.text, s.x, s.y, s.drehung, s.groesse, von, s.linie ? JSON.stringify(s.linie) : null]);
+const SPALTEN = 'id, typ, text, x, y, drehung, groesse, von, linie';
 
 /* ---------- Dateien ---------- */
 const MIME = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.woff2': 'font/woff2' };

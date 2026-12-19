@@ -29,9 +29,11 @@ h2{font-size:16px;font-weight:600;margin:0 0 10px}
 #bild{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none}
 #svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #svg text{font-family:Barlow,"Arial Narrow",Arial,sans-serif;font-weight:600;user-select:none}
-.schild{cursor:move}
-#buehne.setzt .schild{cursor:crosshair;pointer-events:none}
-#hinweis{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:var(--papier);padding:8px 14px;border-radius:6px;max-width:calc(100% - 24px);text-align:center;pointer-events:none}
+.schild{cursor:move}.linie{cursor:pointer}
+#buehne.setzt .schild,#buehne.setzt .linie{cursor:crosshair;pointer-events:none}
+#oben{position:absolute;left:12px;right:12px;top:14px;display:grid;justify-items:center;gap:8px;pointer-events:none}
+#oben button{pointer-events:auto}#entwurf{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#hinweis{background:var(--papier);padding:8px 14px;border-radius:6px;text-align:center}
 #zoom{position:absolute;right:14px;bottom:14px;display:flex;gap:6px}
 #zoom button{min-width:42px;font-size:18px}
 #meldung{position:absolute;left:14px;bottom:14px;background:var(--tinte);color:#fff;padding:10px 14px;border-radius:6px;max-width:min(420px,calc(100% - 190px))}
@@ -42,14 +44,21 @@ aside>section{padding:14px 16px;border-bottom:1px solid var(--linie)}
 #stand{font-size:14px;color:var(--leise)}
 #stand.fehler{color:var(--rot);font-weight:600}
 #arten{display:grid;gap:6px}
-#arten button{display:flex;align-items:center;gap:12px;min-height:42px;text-align:left;padding:0 10px}
+#arten h3{grid-column:1/-1;font-size:14px;font-weight:500;color:var(--leise);margin:4px 0 0}
+#arten button{display:flex;align-items:center;gap:12px;min-height:38px;text-align:left;padding:0 10px}
 #arten button[aria-pressed=true]{border-color:var(--blau);box-shadow:inset 0 0 0 2px var(--blau)}
 .muster{width:58px;flex:none;text-align:center;font-weight:600;font-size:14px;line-height:24px;border-radius:4px;background:#24362f;color:#fff}
-.m-nummer{background:var(--blau)}
-.m-ort{background:var(--gelb);color:#000;box-shadow:inset 0 0 0 1.5px #000}
+.m-nummer{width:44px;margin:0 7px}
+.m-l_strasse,.m-l_bund,.m-l_bahn{height:24px;background-repeat:no-repeat;background-position:center;background-size:100% 8px}
+.m-l_strasse{background-image:linear-gradient(#fff,#fff)}
+.m-l_bund{background-image:linear-gradient(var(--gelb),var(--gelb))}
+.m-l_bahn{background-image:repeating-linear-gradient(90deg,#fff 0 8px,#000 8px 16px)}
+.m-ort,.m-nummer{background:var(--gelb);color:#000;box-shadow:inset 0 0 0 1.5px #000}
 .m-wasser{color:#a9dcff;font-style:italic}
 .reihe{display:flex;gap:6px;flex-wrap:wrap}
-.regler{display:grid;grid-template-columns:62px 1fr 44px;align-items:center;gap:8px;margin:8px 0}
+.haken{display:flex;align-items:center;gap:8px;color:var(--tinte);font-size:16px;min-height:34px;margin:0 0 6px}.haken input{width:18px;height:18px;accent-color:var(--blau)}
+#linienTeil p{font-size:14px;color:var(--leise);margin:0 0 8px}
+.regler{display:grid;grid-template-columns:72px 1fr 44px;align-items:center;gap:8px;margin:8px 0}
 .regler label{margin:0}.regler input{width:100%;accent-color:var(--blau)}
 .regler output{text-align:right;font-variant-numeric:tabular-nums}
 #auswahl input[type=text]{margin-bottom:6px}
@@ -79,8 +88,9 @@ details .reihe{margin-top:10px}
 <body>
 <main id="buehne" aria-label="Karte">
   <img id="bild" alt="">
-  <svg id="svg"><g id="welt"><g id="schilder"></g><g id="griffe"></g></g></svg>
-  <div id="hinweis" role="status" hidden></div>
+  <svg id="svg"><g id="welt"><g id="lRand"></g><g id="lFarbe"></g><g id="lWahl" pointer-events="none"></g><g id="lText" pointer-events="none"></g><g id="schilder"></g><g id="griffe"></g></g></svg>
+  <div id="oben"><div id="hinweis" role="status" hidden></div>
+    <div id="entwurf" hidden><button id="eFertig" class="haupt">Fertig</button><button id="eZurueck">Letzten Punkt löschen</button><button id="eAbbruch">Abbrechen</button></div></div>
   <div id="meldung" role="status" hidden></div>
   <div id="zoom">
     <button id="zMinus" aria-label="Verkleinern">−</button>
@@ -95,7 +105,14 @@ details .reihe{margin-top:10px}
     <label for="fText">Beschriftung</label>
     <input type="text" id="fText" maxlength="80" autocomplete="off">
     <div class="regler"><label for="fGr">Größe</label><input type="range" id="fGr" min="3" max="50" step=".5"><output id="oGr"></output></div>
-    <div class="regler"><label for="fDr">Drehung</label><input type="range" id="fDr" min="-180" max="180" step="1"><output id="oDr"></output></div>
+    <div class="regler" id="drehTeil"><label for="fDr">Drehung</label><input type="range" id="fDr" min="-180" max="180" step="1"><output id="oDr"></output></div>
+    <div id="linienTeil">
+      <div class="regler"><label for="fAb">Abstand</label><input type="range" id="fAb" min="30" max="600" step="10"><output id="oAb"></output></div>
+      <div class="regler"><label for="fBr">Linie</label><input type="range" id="fBr" min="0" max="16" step=".5"><output id="oBr"></output></div>
+      <label class="haken"><input type="checkbox" id="fGl">Kurven glätten</label>
+      <p>Punkte ziehen zum Verschieben. An einem + ziehen fügt einen neuen Punkt ein.</p>
+      <div class="reihe" style="margin-bottom:6px"><button id="pWeg">Punkt löschen</button><button id="pMehr">Verlängern</button></div>
+    </div>
     <div class="reihe"><button id="kopie">Duplizieren</button><button id="weg" class="rot">Löschen</button></div>
   </section>
   <section id="listeTeil">
@@ -125,8 +142,11 @@ const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const B = 1000; // Die Karte ist intern immer 1000 Einheiten breit, egal wie groß das Foto ist.
 const ART = {
-  strasse:  { name: 'Straße',            muster: 'Straße', neu: 'Neue Straße', gr: 8,  farbe: '#fff' },
-  nummer:   { name: 'Straßennummer',     muster: 'A 7',    neu: 'A 7',         gr: 8,  farbe: '#fff', tafel: '#1c4f9c', rand: '#fff' },
+  l_strasse: { name: 'Straße',      neu: 'Neue Straße', gr: 6, farbe: '#fff', linie: '#fff',    breite: 5 },
+  l_bund:    { name: 'Bundesstraße', neu: 'B 7',        gr: 6, farbe: '#000', linie: '#ffcc1a', breite: 6, schild: 'nummer' },
+  l_bahn:    { name: 'Bahnstrecke', neu: 'Bahnstrecke', gr: 6, farbe: '#fff', linie: '#1b1b1b', breite: 4, gleis: true },
+  strasse:  { name: 'Straßenname',            muster: 'Straße', neu: 'Neue Straße', gr: 8,  farbe: '#fff' },
+  nummer:   { name: 'Nummer Bundesstraße', muster: 'B 7',  neu: 'B 7',         gr: 8,  farbe: '#000', tafel: '#ffcc1a', rand: '#000' },
   ort:      { name: 'Ort oder Stadtteil', muster: 'Ort',   neu: 'Neuer Ort',   gr: 14, farbe: '#000', tafel: '#ffcc1a', rand: '#000' },
   gebaeude: { name: 'Gebäude',           muster: '● Haus', neu: 'Neues Gebäude', gr: 7, farbe: '#fff', punkt: true },
   wasser:   { name: 'Gewässer',          muster: 'See',    neu: 'Neuer See',   gr: 11, farbe: '#a9dcff', kursiv: true },
@@ -158,7 +178,7 @@ async function leeren() {
     while (offen.size) {
       const id = offen.values().next().value, s = schilder.get(id);
       const vorher = s && JSON.stringify(s);
-      if (s && !s.text.trim()) { offen.delete(id); continue; }
+      if (s && !s.text.trim() && !s.linie) { offen.delete(id); continue; }
       try { await (s ? api('schild/' + id, alsJson('PUT', s)) : api('schild/' + id, { method: 'DELETE' })); }
       catch (e) { if (e.status === 400) { offen.delete(id); melden(e.message); continue; } throw e; }
       const jetzt = schilder.get(id);
@@ -215,6 +235,7 @@ function schritt(id, vorher) { verlauf.push({ id, vorher }); if (verlauf.length 
 function zurueck() {
   const v = verlauf.pop(); if (!v) return;
   $('zurueck').disabled = !verlauf.length; neuId = null;
+  punktNr = null;
   if (v.vorher) { schilder.set(v.id, v.vorher); aktiv = v.id; } else { schilder.delete(v.id); if (aktiv === v.id) aktiv = null; }
   merken(v.id, true); alles();
 }
@@ -229,23 +250,133 @@ function masse(s) {
   return a.tafel ? { w: w + g * .9, h: g * 1.45 } : { w, h: g * 1.2 };
 }
 function el(n, at, ...k) { const e = document.createElementNS(NS, n); for (const i in at) e.setAttribute(i, at[i]); e.append(...k); return e; }
-function zeichneSchilder() {
-  const teile = [];
-  for (const s of schilder.values()) {
-    const a = ART[s.typ], m = masse(s), g = s.groesse;
-    const n = el('g', { class: 'schild', 'data-id': s.id, transform: `translate(${s.x * B} ${s.y * H}) rotate(${s.drehung})` });
-    n.append(el('rect', { x: -m.w / 2, y: -m.h / 2, width: m.w, height: m.h, rx: a.tafel ? g * .18 : 0,
-      fill: a.tafel || 'transparent', stroke: a.rand || 'none', 'stroke-width': g * .08 }));
-    if (a.punkt) n.append(el('circle', { cx: 0, cy: -g * .95, r: g * .26, fill: '#fff', stroke: '#101a17', 'stroke-width': g * .12 }));
-    const at = { 'text-anchor': 'middle', y: g * .35, 'font-size': g, fill: a.farbe };
-    if (a.kursiv) at['font-style'] = 'italic';
-    if (!a.tafel) Object.assign(at, { stroke: '#101a17', 'stroke-width': g * .2, 'stroke-linejoin': 'round', 'paint-order': 'stroke' });
-    n.append(el('text', at, s.text)); teile.push(n);
+/* ---------- Linien ---------- */
+const spuren = new WeakMap(); // Linie -> abgetasteter Verlauf
+function spur(l) {
+  let c = spuren.get(l); if (c && c.H === H) return c;
+  const P = l.punkte.map(([x, y]) => [x * B, y * H]), n = P.length, pts = [P[0]], ab = [0];
+  const rund = n > 3 && Math.hypot(P[0][0] - P[n - 1][0], P[0][1] - P[n - 1][1]) < .01;
+  const gegen = (p, q) => [2 * p[0] - q[0], 2 * p[1] - q[1]];
+  for (let i = 0; i < n - 1; i++) {
+    const p1 = P[i], p2 = P[i + 1];
+    if (l.glatt && n > 2) { // zentripetale Catmull-Rom-Kurve: geht durch jeden Punkt, ohne Schlaufen
+      const p0 = i ? P[i - 1] : rund ? P[n - 2] : gegen(p1, p2), p3 = i < n - 2 ? P[i + 2] : rund ? P[1] : gegen(p2, p1);
+      const dt = (u, v) => Math.max(1e-3, Math.sqrt(Math.hypot(u[0] - v[0], u[1] - v[1])));
+      const t1 = dt(p0, p1), t2 = t1 + dt(p1, p2), t3 = t2 + dt(p2, p3);
+      const mix = (u, v, ta, tb, t) => [0, 1].map(k => (u[k] * (tb - t) + v[k] * (t - ta)) / (tb - ta));
+      for (let j = 1; j < 16; j++) {
+        const t = t1 + (t2 - t1) * j / 16;
+        const a1 = mix(p0, p1, 0, t1, t), a2 = mix(p1, p2, t1, t2, t), a3 = mix(p2, p3, t2, t3, t);
+        pts.push(mix(mix(a1, a2, 0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
+      }
+    }
+    pts.push(p2); ab.push(pts.length - 1);
   }
-  $('schilder').replaceChildren(...teile);
+  const len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  c = { H, pts, len, ab, L: len[len.length - 1], d: 'M' + pts.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') };
+  spuren.set(l, c); return c;
+}
+function bei(c, d) { // Punkt nach Strecke d, an den Enden geradeaus verlängert
+  let lo = 0, hi = c.pts.length - 2;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; c.len[m] <= d ? lo = m : hi = m - 1; }
+  while (lo > 0 && c.len[lo + 1] - c.len[lo] < 1e-6) lo--;
+  const p = c.pts[lo], q = c.pts[lo + 1], f = (d - c.len[lo]) / (c.len[lo + 1] - c.len[lo] || 1);
+  return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+}
+/* Wo steht der Name? Gleichmäßig verteilt, Buchstabe für Buchstabe der Kurve nach, nie auf dem Kopf. */
+function namen(s) {
+  const text = s.text.trim().replace(/\s+/g, ' '), a = ART[s.typ], g = s.groesse, c = spur(s.linie);
+  if (!text || !c.L) return [];
+  const tafel = a.schild && masse({ typ: a.schild, text, groesse: g });
+  mess.font = schrift(a, 100);
+  const vor = [...text].map((z, i, l) => mess.measureText(l.slice(0, i).join('')).width * g / 100), w = tafel ? tafel.w : mess.measureText(text).width * g / 100;
+  const n = Math.max(1, Math.min(Math.round(c.L / s.linie.abstand), Math.floor(c.L / (w + g))));
+  const erg = [];
+  for (let k = 0; k < n; k++) {
+    const m = (k + .5) * c.L / n;
+    if (tafel) { const p = bei(c, m); erg.push({ x: p[0], y: p[1] }); continue; }
+    const anf = bei(c, m - w / 2), end = bei(c, m + w / 2), um = end[0] < anf[0];
+    const q = t => bei(c, um ? m + w / 2 - t : m - w / 2 + t);
+    const tief = a.gleis ? -(s.linie.breite / 2 + g * .3) : g * .35;
+    erg.push([...text].map((z, i) => {
+      const p = q(vor[i]), r = q(i + 1 < vor.length ? vor[i + 1] : w), wi = Math.atan2(r[1] - p[1], r[0] - p[0]);
+      return { z, x: p[0] - Math.sin(wi) * tief, y: p[1] + Math.cos(wi) * tief, w: wi };
+    }));
+  }
+  return erg;
+}
+// Auf einer sichtbaren weißen Straße steht der Name dunkel, sonst hell mit dunklem Rand.
+const namensFarbe = s => s.typ === 'l_strasse' && s.linie.breite ? ['#18211d', '#fff'] : [ART[s.typ].farbe, '#101a17'];
+const UMRISS = (g, f = '#101a17') => ({ stroke: f, 'stroke-width': g * .2, 'stroke-linejoin': 'round', 'paint-order': 'stroke' });
+function baueLinie(s) {
+  const a = ART[s.typ], b = s.linie.breite, d = spur(s.linie).d, g = s.groesse;
+  const basis = { d, fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': a.gleis ? 'butt' : 'round' };
+  const rand = el('g', { class: 'linie', 'data-id': s.id }, el('path', { ...basis, stroke: 'transparent', 'stroke-width': 16, 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'stroke' }));
+  const farbe = el('g', { class: 'linie', 'data-id': s.id }), text = el('g', {});
+  if (b) {
+    rand.append(el('path', { ...basis, stroke: a.gleis ? '#fff' : '#101a17', 'stroke-width': b * 1.35 }));
+    farbe.append(el('path', { ...basis, stroke: a.linie, 'stroke-width': b }));
+    if (a.gleis) farbe.append(el('path', { ...basis, stroke: '#fff', 'stroke-width': b * .62, 'stroke-dasharray': b * 2.2 }));
+  }
+  for (const n of namen(s)) {
+    if (a.schild) { text.append(baueSchild({ typ: a.schild, text: s.text, groesse: g, x: n.x / B, y: n.y / H, drehung: 0 })); continue; }
+    const t = el('text', { x: n.map(c => c.x.toFixed(3)).join(' '), y: n.map(c => c.y.toFixed(3)).join(' '), rotate: n.map(c => (c.w * 180 / Math.PI).toFixed(2)).join(' '), 'font-size': g, fill: namensFarbe(s)[0], ...UMRISS(g, namensFarbe(s)[1]) }, n.map(c => c.z).join(''));
+    text.append(t);
+  }
+  return { rand, farbe, text };
+}
+function baueSchild(s) {
+  const a = ART[s.typ], m = masse(s), g = s.groesse;
+  const n = el('g', { class: 'schild', 'data-id': s.id, transform: `translate(${s.x * B} ${s.y * H}) rotate(${s.drehung})` });
+  n.append(el('rect', { x: -m.w / 2, y: -m.h / 2, width: m.w, height: m.h, rx: a.tafel ? g * .18 : 0,
+    fill: a.tafel || 'transparent', stroke: a.rand || 'none', 'stroke-width': g * .08 }));
+  if (a.punkt) n.append(el('circle', { cx: 0, cy: -g * .95, r: g * .26, fill: '#fff', stroke: '#101a17', 'stroke-width': g * .12 }));
+  const at = { 'text-anchor': 'middle', y: g * .35, 'font-size': g, fill: a.farbe };
+  if (a.kursiv) at['font-style'] = 'italic';
+  if (!a.tafel) Object.assign(at, UMRISS(g));
+  n.append(el('text', at, s.text));
+  return n;
+}
+const gebaut = new Map(); // nur neu zeichnen, was sich geändert hat
+function zeichneSchilder() {
+  const r = [], f = [], t = [], p = [];
+  for (const id of gebaut.keys()) if (!schilder.has(id)) gebaut.delete(id);
+  for (const s of schilder.values()) {
+    let c = gebaut.get(s.id);
+    if (!c || c.s !== s || c.H !== H) gebaut.set(s.id, c = { s, H, n: s.linie ? baueLinie(s) : baueSchild(s) });
+    if (s.linie) { r.push(c.n.rand); f.push(c.n.farbe); t.push(c.n.text); } else p.push(c.n);
+  }
+  $('lRand').replaceChildren(...r); $('lFarbe').replaceChildren(...f); $('lText').replaceChildren(...t); $('schilder').replaceChildren(...p);
+}
+/* Griffe der gewählten Linie und die Linie, die gerade gezeichnet wird */
+function griffeLinie(l, zeichnet) {
+  const p = 1 / sicht.s, c = spur(l), t = [], P = l.punkte.map(([x, y]) => [x * B, y * H]);
+  const weg = (f, w) => el('path', { d: c.d, fill: 'none', stroke: f, 'stroke-width': w * p, 'pointer-events': 'none' });
+  if (zeichnet) t.push(weg('#ffcc1a', 3)); else $('lWahl').replaceChildren(weg('#18211d', 4), weg('#ffcc1a', 2)); // unter den Namen
+  if (!zeichnet) for (let i = 0; i < P.length - 1; i++) {
+    const a = c.len[c.ab[i]], b = c.len[c.ab[i + 1]]; if ((b - a) * sicht.s < 46) continue;
+    const [x, y] = bei(c, (a + b) / 2), k = 3.5 * p;
+    t.push(el('g', { transform: `translate(${x} ${y})`, style: 'cursor:copy' }, el('circle', { r: 13 * p, fill: 'transparent', 'data-mitte': i }),
+      el('circle', { r: 6.5 * p, fill: '#18211d', stroke: '#ffcc1a', 'stroke-width': 1.5 * p, 'pointer-events': 'none' }),
+      el('path', { d: `M${-k} 0H${k}M0 ${-k}V${k}`, stroke: '#ffcc1a', 'stroke-width': 1.5 * p, 'pointer-events': 'none' })));
+  }
+  P.forEach(([x, y], i) => {
+    if (zeichnet && entwurf.maus && i === P.length - 1) return;
+    const an = !zeichnet && i === punktNr;
+    t.push(el('circle', { cx: x, cy: y, r: (an ? 9 : 7) * p, fill: an ? '#ffcc1a' : '#fff', stroke: '#18211d', 'stroke-width': 2 * p, 'pointer-events': 'none' }));
+    if (!zeichnet) t.push(el('circle', { cx: x, cy: y, r: 14 * p, fill: 'transparent', 'data-punkt': i, style: 'cursor:move' }));
+  });
+  $('griffe').replaceChildren(...t);
 }
 function zeichneGriffe() {
   const s = schilder.get(aktiv), z = $('griffe');
+  $('lWahl').replaceChildren();
+  if (entwurf) {
+    const k = entwurf.maus ? [...entwurf.punkte, entwurf.maus] : entwurf.punkte;
+    return k.length ? griffeLinie({ punkte: k, glatt: true }, true) : z.replaceChildren();
+  }
+  if (s && s.linie) return griffeLinie(s.linie);
   if (!s) return z.replaceChildren();
   const m = masse(s), p = 1 / sicht.s, r = 6 * p, oben = -m.h / 2 - (ART[s.typ].punkt ? s.groesse * .7 : 0) - r, arm = oben - 30 * p;
   z.replaceChildren(el('g', { transform: `translate(${s.x * B} ${s.y * H}) rotate(${s.drehung})` },
@@ -264,13 +395,18 @@ function felder() {
   const s = schilder.get(aktiv); $('auswahl').hidden = !s; if (!s) return;
   if (document.activeElement !== $('fText')) $('fText').value = s.text;
   $('fGr').value = s.groesse; $('oGr').textContent = s.groesse.toLocaleString('de');
+  $('drehTeil').hidden = !!s.linie; $('linienTeil').hidden = !s.linie;
+  if (s.linie) {
+    const l = s.linie; $('fAb').value = l.abstand; $('oAb').textContent = l.abstand; $('fBr').value = l.breite; $('oBr').textContent = l.breite ? l.breite.toLocaleString('de') : 'aus';
+    $('fGl').checked = l.glatt; $('pWeg').disabled = punktNr === null || l.punkte.length < 3;
+  }
   $('fDr').value = Math.round(s.drehung); $('oDr').textContent = Math.round(s.drehung) + '°';
 }
 function zeichneListe() {
   const q = $('suche').value.trim().toLowerCase();
   const l = [...schilder.values()].filter(s => s.text.toLowerCase().includes(q)).sort((a, b) => a.text.localeCompare(b.text, 'de'));
   $('liste').replaceChildren(...l.map(s => {
-    const b = document.createElement('button'); b.textContent = s.text || '(leer)'; b.title = ART[s.typ].name;
+    const b = document.createElement('button'); b.textContent = s.text || ART[s.typ].name + ' ohne Name'; b.title = ART[s.typ].name;
     b.setAttribute('aria-current', s.id === aktiv);
     b.onclick = () => { waehle(s.id); zeige(s); };
     const li = document.createElement('li'); li.append(b); return li;
@@ -288,6 +424,7 @@ function zoom(f, px, py) {
   sicht = { s, x: px - (px - sicht.x) * f, y: py - (py - sicht.y) * f }; ansicht();
 }
 function zeige(k) {
+  if (k.linie) { const c = spur(k.linie), p = bei(c, c.L / 2); k = { x: p[0] / B, y: p[1] / H }; }
   const r = masseB(), s = Math.max(sicht.s, 2.5 * Math.min(r.width / B, r.height / H));
   sicht = { s, x: r.width / 2 - k.x * B * s, y: r.height / 2 - k.y * H * s }; ansicht();
 }
@@ -298,16 +435,51 @@ const winkel = w => { w = ((w + 180) % 360 + 360) % 360 - 180; return w; };
 const lesbar = w => { w = winkel(w); return w > 90 ? w - 180 : w < -90 ? w + 180 : w; };
 
 /* ---------- Auswahl und Werkzeug ---------- */
+let entwurf = null, punktNr = null; // Linie in Arbeit, gewählter Punkt
 let neuId = null; // frisch gesetzt, Text noch nicht bestätigt
 function waehle(id) {
   if (document.activeElement === $('fText')) $('fText').blur();
+  if (id !== aktiv) punktNr = null;
   aktiv = id; alles();
 }
-function nimm(w) {
-  werkzeug = w; $('buehne').classList.toggle('setzt', !!w);
-  for (const b of $('arten').children) b.setAttribute('aria-pressed', b.dataset.art === w);
+function nimm(w, weiter) {
+  werkzeug = w; entwurf = w && ART[w].linie ? { punkte: [], maus: null, ...weiter } : null; $('buehne').classList.toggle('setzt', !!w);
+  for (const b of $('arten').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.art === w);
   $('hinweis').hidden = !w;
-  $('hinweis').textContent = w === 'strasse' || w === 'wasser' ? 'Klick auf die Karte oder zieh entlang, um gleich zu drehen' : 'Klick auf die Karte';
+  $('hinweis').textContent = entwurf ? 'Klick die Punkte der Reihe nach an. Doppelklick beendet die Linie.' : w === 'strasse' || w === 'wasser' ? 'Klick auf die Karte oder zieh entlang, um gleich zu drehen' : 'Klick auf die Karte';
+  entwurfLeiste(); zeichneGriffe();
+}
+function entwurfLeiste() { $('entwurf').hidden = !entwurf; if (entwurf) { $('eFertig').disabled = entwurf.punkte.length < 2; $('eZurueck').disabled = !entwurf.punkte.length; } }
+const alsPunkt = o => { const p = karte(o.px, o.py); return [+klemm(p.x / B).toFixed(6), +klemm(p.y / H).toFixed(6)]; };
+const naheBei = (o, [x, y]) => Math.hypot(x * B * sicht.s + sicht.x - o.px, y * H * sicht.s + sicht.y - o.py) < 9;
+function punktSetzen(o) {
+  const P = entwurf.punkte;
+  if (P.length > 1 && naheBei(o, P[P.length - 1])) return fertig();
+  if (P.length && naheBei(o, P[P.length - 1])) return;
+  if (P.length > 2 && naheBei(o, P[0])) { P.push([...P[0]]); return fertig(); }
+  if (P.length >= 500) return melden('Mehr als 500 Punkte gehen nicht. Beginne eine neue Linie.');
+  P.push(alsPunkt(o)); entwurf.maus = null; entwurfLeiste(); zeichneGriffe();
+}
+function punktZurueck() { entwurf.punkte.pop(); entwurf.maus = null; entwurfLeiste(); zeichneGriffe(); }
+function fertig() {
+  const e = entwurf, t = werkzeug; if (!e) return; nimm(null);
+  if (e.punkte.length < 2) return;
+  if (e.id) {
+    const s = schilder.get(e.id); if (!s) return melden('Diese Linie wurde inzwischen gelöscht.');
+    schritt(s.id, s); schilder.set(s.id, { ...s, linie: { ...s.linie, punkte: e.vorn ? e.punkte.reverse() : e.punkte } });
+    waehle(s.id); return merken(s.id, true);
+  }
+  const A = ART[t], v = [...schilder.values()].filter(s => s.typ === t).pop(), [x, y] = e.punkte[0];
+  const s = { id: crypto.randomUUID(), typ: t, text: A.neu, x, y, drehung: 0, groesse: v ? v.groesse : A.gr,
+    linie: { punkte: e.punkte, abstand: v ? v.linie.abstand : 150, breite: v ? v.linie.breite : A.breite, glatt: true } };
+  schilder.set(s.id, s); schritt(s.id, null); neuId = s.id; waehle(s.id); merken(s.id);
+  $('fText').value = s.text; $('fText').focus(); $('fText').select();
+}
+function punktLoeschen() {
+  const s = schilder.get(aktiv); if (!s || !s.linie || punktNr === null) return;
+  if (s.linie.punkte.length < 3) return melden('Eine Linie braucht mindestens zwei Punkte.');
+  schritt(s.id, s); schilder.set(s.id, { ...s, linie: { ...s.linie, punkte: s.linie.punkte.filter((_, i) => i !== punktNr) } });
+  punktNr = null; merken(s.id, true); alles();
 }
 function setze(a, b) {
   const t = werkzeug, A = ART[t], lang = Math.hypot(b.px - a.px, b.py - a.py) > 14;
@@ -337,14 +509,24 @@ buehne.addEventListener('pointerdown', e => {
   if (finger.size > 2) return;
   if (document.activeElement !== document.body) document.activeElement.blur();
   e.preventDefault();
+  if (entwurf) { zug = { art: 'karte', start: o, x: sicht.x, y: sicht.y, punkt: e.button === 0 }; return; }
   if (werkzeug && e.button === 0) { zug = { art: 'neu', start: o, jetzt: o }; return; }
-  const sch = e.target.closest('.schild');
+  const sch = e.target.closest('.schild'), lin = e.target.closest('.linie'), { punkt, mitte } = e.target.dataset;
+  if (e.button === 0 && (punkt || mitte)) {
+    const s = schilder.get(aktiv); let l = s.linie; zug = { art: 'punkt', id: aktiv, vorher: s, start: o };
+    if (mitte) {
+      if (l.punkte.length >= 500) { zug = null; return melden('Mehr als 500 Punkte gehen nicht.'); }
+      const P = [...l.punkte]; P.splice(+mitte + 1, 0, alsPunkt(o)); l = { ...l, punkte: P }; schilder.set(s.id, { ...s, linie: l }); zug.weit = true;
+    }
+    punktNr = punkt ? +punkt : +mitte + 1; return alles();
+  }
   if (e.target.dataset.griff) { const s = schilder.get(aktiv); zug = { art: 'dreh', id: aktiv, vorher: s }; }
   else if (sch && e.button === 0) { const id = sch.dataset.id; waehle(id); zug = { art: 'schild', id, start: o, vorher: schilder.get(id) }; }
-  else { zug = { art: 'karte', start: o, x: sicht.x, y: sicht.y }; buehne.classList.add('zieht'); }
+  else { zug = { art: 'karte', start: o, x: sicht.x, y: sicht.y, linie: lin && e.button === 0 && lin.dataset.id }; buehne.classList.add('zieht'); }
 });
 function zurueckZug() { if (zug && zug.vorher) { schilder.set(zug.id, zug.vorher); alles(); } $('griffe').querySelector('.spur')?.remove(); zug = null; }
 buehne.addEventListener('pointermove', e => {
+  if (entwurf && !finger.size && e.pointerType !== 'touch' && entwurf.punkte.length) { entwurf.maus = alsPunkt(ort(e)); zeichneGriffe(); }
   if (!finger.has(e.pointerId)) return;
   const o = ort(e); finger.set(e.pointerId, o); if (!zug) return;
   if (zug.art === 'zwei') {
@@ -358,7 +540,10 @@ buehne.addEventListener('pointermove', e => {
     return;
   }
   const v = zug.vorher; let n;
-  if (zug.art === 'schild') {
+  if (zug.art === 'punkt') {
+    if (!zug.weit && Math.hypot(o.px - zug.start.px, o.py - zug.start.py) < 4) return;
+    const s = schilder.get(zug.id), P = [...s.linie.punkte]; P[punktNr] = alsPunkt(o); n = { ...s, linie: { ...s.linie, punkte: P } };
+  } else if (zug.art === 'schild') {
     const dx = o.px - zug.start.px, dy = o.py - zug.start.py;
     if (!zug.weit && Math.hypot(dx, dy) < 4) return;
     n = { ...v, x: klemm(v.x + dx / sicht.s / B), y: klemm(v.y + dy / sicht.s / H) };
@@ -373,33 +558,43 @@ function ende(e) {
   buehne.classList.remove('zieht'); const z = zug; zug = null; if (!z) return;
   if (e.type === 'pointercancel') { if (z.vorher) schilder.set(z.id, z.vorher); return alles(); }
   if (z.art === 'neu') return setze(z.start, z.jetzt);
-  if (z.art === 'karte' && !z.weit && aktiv) return waehle(null);
+  if (z.punkt && !z.weit && entwurf) return punktSetzen(ort(e));
+  if (z.linie && !z.weit) return waehle(z.linie);
+  if (z.art === 'karte' && !z.weit && aktiv && !entwurf) return waehle(null);
   if (z.vorher && z.weit) { schritt(z.id, z.vorher); merken(z.id, true); }
 }
 buehne.addEventListener('pointerup', ende); buehne.addEventListener('pointercancel', ende);
 buehne.addEventListener('wheel', e => { e.preventDefault(); const o = ort(e); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .01 : .0015)), o.px, o.py); }, { passive: false });
-buehne.addEventListener('dblclick', () => { if (aktiv) { $('fText').focus(); $('fText').select(); } });
+buehne.addEventListener('dblclick', e => { if (aktiv && !e.target.closest('#zoom') && !e.target.dataset.punkt && !e.target.dataset.mitte) { $('fText').focus(); $('fText').select(); } });
 addEventListener('resize', ansicht);
 
 /* ---------- Tastatur ---------- */
 addEventListener('keydown', e => {
   if (!$('login').hidden) return;
   const tippt = /^(text|search|password)$/.test(e.target.type || '');
+  if (entwurf && !tippt) {
+    const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z';
+    if (e.key === 'Enter' && !e.target.closest('#entwurf')) { e.preventDefault(); return fertig(); }
+    if (z || e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); return punktZurueck(); }
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !tippt) { e.preventDefault(); return zurueck(); }
   if (e.key === 'Escape') { if (werkzeug) { zurueckZug(); return nimm(null); } if (tippt) return e.target.blur(); return waehle(null); }
   if (tippt || !aktiv || e.target.type === 'range') return;
-  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return loeschen(); }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return punktNr !== null ? punktLoeschen() : loeschen(); }
   const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (k) {
     e.preventDefault(); const s = schilder.get(aktiv), w = (e.shiftKey ? 10 : 1) / sicht.s; if (!e.repeat) schritt(s.id, s);
-    aendern({ x: klemm(s.x + k[0] * w / B), y: klemm(s.y + k[1] * w / H) }); alles();
+    if (s.linie) aendern({ linie: { ...s.linie, punkte: s.linie.punkte.map((p, i) => punktNr === null || i === punktNr ? [klemm(p[0] + k[0] * w / B), klemm(p[1] + k[1] * w / H)] : p) } });
+    else aendern({ x: klemm(s.x + k[0] * w / B), y: klemm(s.y + k[1] * w / H) }); alles();
   }
 });
 
 /* ---------- Seitenleiste ---------- */
 for (const [k, a] of Object.entries(ART)) {
+  const titel = { l_strasse: 'Linien', strasse: 'Einzelne Schilder' }[k];
+  if (titel) { const t = document.createElement('h3'); t.textContent = titel; $('arten').append(t); }
   const b = document.createElement('button'), m = document.createElement('span');
-  m.className = 'muster m-' + k; m.textContent = a.muster; m.setAttribute('aria-hidden', 'true');
+  m.className = 'muster m-' + k; m.textContent = a.muster || ''; m.setAttribute('aria-hidden', 'true');
   b.dataset.art = k; b.setAttribute('aria-pressed', false); b.append(m, a.name);
   b.onclick = () => { if (aktiv) waehle(null); nimm(werkzeug === k ? null : k); }; $('arten').append(b);
 }
@@ -410,7 +605,7 @@ $('fText').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('fText').onblur = () => {
   const v = vorText; vorText = null; if (!v) return;
   const s = schilder.get(v.id), frisch = neuId === v.id; neuId = null; if (!s) return;
-  if (!s.text.trim()) { if (frisch) { schilder.delete(s.id); aktiv = null; verlauf.pop(); $('zurueck').disabled = !verlauf.length; } else { schilder.set(s.id, { ...s, text: v.text }); melden('Ein Text darf nicht leer sein. Zum Entfernen gibt es „Löschen“.'); } merken(s.id, true); setTimeout(alles); }
+  if (!s.text.trim() && !s.linie) { if (frisch) { schilder.delete(s.id); aktiv = null; verlauf.pop(); $('zurueck').disabled = !verlauf.length; } else { schilder.set(s.id, { ...s, text: v.text }); melden('Ein Text darf nicht leer sein. Zum Entfernen gibt es „Löschen“.'); } merken(s.id, true); setTimeout(alles); }
   else if (s.text !== v.text && !frisch) schritt(s.id, v);
 };
 for (const [id, f] of [['fGr', 'groesse'], ['fDr', 'drehung']]) {
@@ -418,9 +613,22 @@ for (const [id, f] of [['fGr', 'groesse'], ['fDr', 'drehung']]) {
   $(id).oninput = e => { vor ||= schilder.get(aktiv); aendern({ [f]: +e.target.value }); zeichneSchilder(); zeichneGriffe(); felder(); };
   $(id).onchange = () => { if (vor) schritt(vor.id, vor); vor = null; };
 }
+for (const [id, f] of [['fAb', 'abstand'], ['fBr', 'breite']]) {
+  let vor = null;
+  $(id).oninput = e => { const s = schilder.get(aktiv); vor ||= s; aendern({ linie: { ...s.linie, [f]: +e.target.value } }); zeichneSchilder(); felder(); };
+  $(id).onchange = () => { if (vor) schritt(vor.id, vor); vor = null; };
+}
+$('fGl').onchange = e => { const s = schilder.get(aktiv); schritt(s.id, s); aendern({ linie: { ...s.linie, glatt: e.target.checked } }); alles(); };
+$('pWeg').onclick = punktLoeschen;
+$('pMehr').onclick = () => { // am gewählten Ende weiterzeichnen, sonst am letzten Punkt
+  const s = schilder.get(aktiv), vorn = punktNr === 0, P = s.linie.punkte.map(p => [...p]); if (vorn) P.reverse();
+  nimm(s.typ, { id: s.id, vorn, punkte: P });
+};
+$('eFertig').onclick = fertig; $('eZurueck').onclick = punktZurueck; $('eAbbruch').onclick = () => nimm(null);
 $('kopie').onclick = () => {
   const s = schilder.get(aktiv); if (!s) return; const d = 24 / sicht.s;
   const n = { ...s, id: crypto.randomUUID(), x: klemm(s.x + d / B), y: klemm(s.y + d / H) };
+  if (s.linie) n.linie = { ...s.linie, punkte: s.linie.punkte.map(p => [klemm(p[0] + d / B), klemm(p[1] + d / H)]) };
   schilder.set(n.id, n); schritt(n.id, null); waehle(n.id); merken(n.id, true);
 };
 $('weg').onclick = loeschen; $('zurueck').onclick = zurueck; $('suche').oninput = zeichneListe;
@@ -454,7 +662,7 @@ $('png').onclick = () => beschaeftigt($('png'), async () => {
   const g = c.getContext('2d'), k = c.width / B;
   g.filter = img.style.filter || 'none'; g.drawImage(img, 0, 0); g.filter = 'none';
   g.scale(k, k); g.textAlign = 'center'; g.lineJoin = 'round';
-  for (const s of schilder.values()) {
+  const schild = s => {
     const a = ART[s.typ], m = masse(s), q = s.groesse;
     g.save(); g.translate(s.x * B, s.y * H); g.rotate(s.drehung * Math.PI / 180);
     if (a.tafel) { g.beginPath(); g.roundRect(-m.w / 2, -m.h / 2, m.w, m.h, q * .18); g.fillStyle = a.tafel; g.fill(); g.strokeStyle = a.rand; g.lineWidth = q * .08; g.stroke(); }
@@ -462,7 +670,18 @@ $('png').onclick = () => beschaeftigt($('png'), async () => {
     g.font = schrift(a, q);
     if (!a.tafel) { g.strokeStyle = '#101a17'; g.lineWidth = q * .2; g.strokeText(s.text, 0, q * .35); }
     g.fillStyle = a.farbe; g.fillText(s.text, 0, q * .35); g.restore();
+  };
+  const linien = [...schilder.values()].filter(s => s.linie), strich = (s, f, b, d = []) => { g.strokeStyle = f; g.lineWidth = b; g.setLineDash(d); g.lineCap = ART[s.typ].gleis ? 'butt' : 'round'; g.stroke(new Path2D(spur(s.linie).d)); g.setLineDash([]); };
+  for (const s of linien) if (s.linie.breite) strich(s, ART[s.typ].gleis ? '#fff' : '#101a17', s.linie.breite * 1.35);
+  for (const s of linien) if (s.linie.breite) { const b = s.linie.breite; strich(s, ART[s.typ].linie, b); if (ART[s.typ].gleis) strich(s, '#fff', b * .62, [b * 2.2]); }
+  for (const s of linien) for (const n of namen(s)) {
+    const a = ART[s.typ], q = s.groesse;
+    if (a.schild) { schild({ typ: a.schild, text: s.text, groesse: q, x: n.x / B, y: n.y / H, drehung: 0 }); continue; }
+    g.font = schrift(a, q); g.textAlign = 'left'; [g.fillStyle, g.strokeStyle] = namensFarbe(s); g.lineWidth = q * .2;
+    for (const art of ['strokeText', 'fillText']) for (const z of n) { g.save(); g.translate(z.x, z.y); g.rotate(z.w); g[art](z.z, 0, 0); g.restore(); }
+    g.textAlign = 'center';
   }
+  for (const s of schilder.values()) if (!s.linie) schild(s);
   speichereDatei(await alsBlob(c, 'image/png'), `Karte_${heute()}.png`);
 });
 $('sichern').onclick = () => speichereDatei(new Blob([JSON.stringify({ schilder: [...schilder.values()] }, null, 1)], { type: 'application/json' }), `Karte_Sicherung_${heute()}.json`);

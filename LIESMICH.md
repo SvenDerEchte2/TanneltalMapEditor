@@ -13,3 +13,5 @@
   "Sicherung speichern" klicken und die Datei später in einer neuen Datenbank einspielen.
 - Die Sicherung enthält alle Beschriftungen, aber nicht das Kartenfoto.
 - Neues Passwort: in Render unter Environment EDITOR_PASSWORT ändern. Danach müssen sich alle neu anmelden.
+- Update einspielen: server.js und den Ordner public im GitHub-Repository durch die neuen ersetzen
+  (Add file > Upload files > Commit changes). Render startet dann neu, eure Daten bleiben erhalten.
