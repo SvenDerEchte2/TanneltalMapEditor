@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karten-Editor</title>
+<style>
+@font-face{font-family:Barlow;font-weight:500;src:url(barlow-500-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;src:url(barlow-600-normal.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:600;font-style:italic;src:url(barlow-600-italic.woff2) format("woff2")}
+:root{--papier:#f3f4ef;--feld:#fff;--linie:#cfd3c9;--tinte:#18211d;--leise:#59645d;--blau:#1c4f9c;--gelb:#ffcc1a;--rot:#b3261e;--grund:#0e1a18}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:500 16px/1.35 Barlow,"Arial Narrow",Arial,sans-serif;color:var(--tinte);background:var(--grund);display:grid;grid-template-columns:1fr 300px;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{min-height:38px;padding:0 12px;border:1px solid var(--linie);border-radius:6px;background:var(--feld);cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--leise)}
+button:disabled{opacity:.45;cursor:default}
+button.haupt{background:var(--blau);border-color:var(--blau);color:#fff;font-weight:600}
+button.rot{color:var(--rot)}
+:focus-visible{outline:3px solid var(--blau);outline-offset:2px}
+input[type=text],input[type=password],input[type=search]{width:100%;height:42px;padding:0 11px;border:1px solid var(--linie);border-radius:6px;background:var(--feld);font-size:17px}
+label{display:block;font-size:14px;color:var(--leise);margin-bottom:4px}
+h2{font-size:16px;font-weight:600;margin:0 0 10px}
+#buehne{position:relative;overflow:hidden;touch-action:none;cursor:grab;min-width:0;min-height:0}
+#buehne.zieht{cursor:grabbing}
+#buehne.setzt{cursor:crosshair}
+#bild{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#svg text{font-family:Barlow,"Arial Narrow",Arial,sans-serif;font-weight:600;user-select:none}
+.schild{cursor:move}
+#buehne.setzt .schild{cursor:crosshair;pointer-events:none}
+#hinweis{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:var(--papier);padding:8px 14px;border-radius:6px;max-width:calc(100% - 24px);text-align:center;pointer-events:none}
+#zoom{position:absolute;right:14px;bottom:14px;display:flex;gap:6px}
+#zoom button{min-width:42px;font-size:18px}
+#meldung{position:absolute;left:14px;bottom:14px;background:var(--tinte);color:#fff;padding:10px 14px;border-radius:6px;max-width:min(420px,calc(100% - 190px))}
+aside{background:var(--papier);display:flex;flex-direction:column;min-height:0;overflow:auto;border-left:1px solid #000}
+aside>section{padding:14px 16px;border-bottom:1px solid var(--linie)}
+#kopf{display:flex;justify-content:space-between;gap:10px;align-items:center}
+#online{font-weight:600;overflow-wrap:anywhere}
+#stand{font-size:14px;color:var(--leise)}
+#stand.fehler{color:var(--rot);font-weight:600}
+#arten{display:grid;gap:6px}
+#arten button{display:flex;align-items:center;gap:12px;min-height:42px;text-align:left;padding:0 10px}
+#arten button[aria-pressed=true]{border-color:var(--blau);box-shadow:inset 0 0 0 2px var(--blau)}
+.muster{width:58px;flex:none;text-align:center;font-weight:600;font-size:14px;line-height:24px;border-radius:4px;background:#24362f;color:#fff}
+.m-nummer{background:var(--blau)}
+.m-ort{background:var(--gelb);color:#000;box-shadow:inset 0 0 0 1.5px #000}
+.m-wasser{color:#a9dcff;font-style:italic}
+.reihe{display:flex;gap:6px;flex-wrap:wrap}
+.regler{display:grid;grid-template-columns:62px 1fr 44px;align-items:center;gap:8px;margin:8px 0}
+.regler label{margin:0}.regler input{width:100%;accent-color:var(--blau)}
+.regler output{text-align:right;font-variant-numeric:tabular-nums}
+#auswahl input[type=text]{margin-bottom:6px}
+#listeTeil{flex:1 0 210px;display:flex;flex-direction:column;overflow:hidden}
+#liste{list-style:none;margin:8px -8px 0;padding:0;overflow:auto;flex:1}
+#liste button{width:100%;border:0;background:none;text-align:left;min-height:34px;padding:0 8px;overflow:hidden;text-overflow:ellipsis}
+#liste button:hover{background:#e4e7df}
+#liste button[aria-current=true]{background:var(--blau);color:#fff}
+#leer{color:var(--leise);margin:10px 0}
+details summary{cursor:pointer;font-weight:600}
+details .reihe{margin-top:10px}
+#login{position:fixed;inset:0;background:var(--grund);display:grid;place-items:center;padding:20px;z-index:5}
+#login form{background:var(--papier);width:min(360px,100%);padding:26px;border-radius:8px}
+#login h1{font-size:28px;line-height:1.1;margin:0 0 20px}
+#login input{margin-bottom:14px}
+#login button{width:100%;min-height:44px}
+#loginFehler{color:var(--rot);margin:0 0 12px}
+@media(max-width:760px){
+ body{grid-template-columns:1fr;grid-template-rows:1fr 46%}
+ aside{border-left:0;overflow:auto}aside>section{padding:10px 14px}
+ #arten{grid-template-columns:repeat(2,minmax(0,1fr))}#arten button{gap:8px;padding:0 7px;font-size:15px;white-space:normal;line-height:1.1}
+ #listeTeil{flex:none;overflow:visible}#liste{max-height:220px}
+ .muster{width:46px}
+}
+</style>
+</head>
+<body>
+<main id="buehne" aria-label="Karte">
+  <img id="bild" alt="">
+  <svg id="svg"><g id="welt"><g id="schilder"></g><g id="griffe"></g></g></svg>
+  <div id="hinweis" role="status" hidden></div>
+  <div id="meldung" role="status" hidden></div>
+  <div id="zoom">
+    <button id="zMinus" aria-label="Verkleinern">−</button>
+    <button id="zPlus" aria-label="Vergrößern">+</button>
+    <button id="zAlles" style="font-size:16px">Ganze Karte</button>
+  </div>
+</main>
+<aside>
+  <section id="kopf"><div><div id="online"></div><div id="stand">Lädt …</div></div><button id="zurueck" disabled title="Strg + Z">Rückgängig</button></section>
+  <section><h2>Einfügen</h2><div id="arten"></div></section>
+  <section id="auswahl" hidden>
+    <label for="fText">Beschriftung</label>
+    <input type="text" id="fText" maxlength="80" autocomplete="off">
+    <div class="regler"><label for="fGr">Größe</label><input type="range" id="fGr" min="3" max="50" step=".5"><output id="oGr"></output></div>
+    <div class="regler"><label for="fDr">Drehung</label><input type="range" id="fDr" min="-180" max="180" step="1"><output id="oDr"></output></div>
+    <div class="reihe"><button id="kopie">Duplizieren</button><button id="weg" class="rot">Löschen</button></div>
+  </section>
+  <section id="listeTeil">
+    <input type="search" id="suche" placeholder="Suchen" aria-label="Beschriftungen suchen">
+    <ul id="liste"></ul><p id="leer"></p>
+  </section>
+  <section><details><summary>Karte und Sicherung</summary>
+    <div class="regler"><label for="hell">Helligkeit</label><input type="range" id="hell" min="60" max="300" step="5" value="100"><output id="oHell">100 %</output></div>
+    <div class="reihe">
+      <button id="neuBild">Neues Kartenfoto</button><button id="png">Als PNG speichern</button>
+      <button id="sichern">Sicherung speichern</button><button id="einspielen">Sicherung einspielen</button>
+      <button id="abmelden">Abmelden</button>
+    </div></details>
+    <input type="file" id="dBild" accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="dJson" accept=".json,application/json" hidden>
+  </section>
+</aside>
+<div id="login" hidden><form>
+  <h1>Karten-Editor</h1>
+  <label for="lName">Dein Name</label><input type="text" id="lName" maxlength="24" autocomplete="username" required>
+  <label for="lPw">Passwort</label><input type="password" id="lPw" autocomplete="current-password" required>
+  <p id="loginFehler" role="alert" hidden></p><button class="haupt">Anmelden</button>
+</form></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const B = 1000; // Die Karte ist intern immer 1000 Einheiten breit, egal wie groß das Foto ist.
+const ART = {
+  strasse:  { name: 'Straße',            muster: 'Straße', neu: 'Neue Straße', gr: 8,  farbe: '#fff' },
+  nummer:   { name: 'Straßennummer',     muster: 'A 7',    neu: 'A 7',         gr: 8,  farbe: '#fff', tafel: '#1c4f9c', rand: '#fff' },
+  ort:      { name: 'Ort oder Stadtteil', muster: 'Ort',   neu: 'Neuer Ort',   gr: 14, farbe: '#000', tafel: '#ffcc1a', rand: '#000' },
+  gebaeude: { name: 'Gebäude',           muster: '● Haus', neu: 'Neues Gebäude', gr: 7, farbe: '#fff', punkt: true },
+  wasser:   { name: 'Gewässer',          muster: 'See',    neu: 'Neuer See',   gr: 11, farbe: '#a9dcff', kursiv: true },
+};
+const CLIENT = crypto.randomUUID();
+const schilder = new Map();
+let H = B, sicht = { x: 0, y: 0, s: 1 }, aktiv = null, werkzeug = null, ich = '', bildVersion = null;
+
+/* ---------- Server ---------- */
+async function api(weg, opt = {}) {
+  const r = await fetch('/api/' + weg, { ...opt, headers: { 'x-client': CLIENT, ...opt.headers } });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && weg !== 'login') zeigeLogin();
+  if (!r.ok) throw Object.assign(new Error(d.fehler || 'Serverfehler.'), { status: r.status });
+  return d;
+}
+const alsJson = (method, d) => ({ method, body: JSON.stringify(d), headers: { 'content-type': 'application/json' } });
+
+let mTimer;
+function melden(t) { $('meldung').textContent = t; $('meldung').hidden = false; clearTimeout(mTimer); mTimer = setTimeout(() => $('meldung').hidden = true, 5000); }
+function stand(t, f) { $('stand').textContent = t; $('stand').classList.toggle('fehler', !!f); }
+
+/* Änderungen warten hier, bis der Server sie bestätigt hat. Bei Netzproblemen wird wiederholt. */
+const offen = new Set(); let laeuft = false, sTimer;
+function merken(id, sofort) { offen.add(id); stand('Speichert …'); clearTimeout(sTimer); sTimer = setTimeout(leeren, sofort ? 0 : 350); }
+async function leeren() {
+  if (laeuft) return; laeuft = true;
+  try {
+    while (offen.size) {
+      const id = offen.values().next().value, s = schilder.get(id);
+      const vorher = s && JSON.stringify(s);
+      if (s && !s.text.trim()) { offen.delete(id); continue; }
+      try { await (s ? api('schild/' + id, alsJson('PUT', s)) : api('schild/' + id, { method: 'DELETE' })); }
+      catch (e) { if (e.status === 400) { offen.delete(id); melden(e.message); continue; } throw e; }
+      const jetzt = schilder.get(id);
+      if ((jetzt && JSON.stringify(jetzt)) === vorher) offen.delete(id);
+    }
+    stand('Alles gespeichert');
+  } catch { stand('Nicht gespeichert, versuche es erneut …', true); clearTimeout(sTimer); sTimer = setTimeout(leeren, 4000); }
+  finally { laeuft = false; }
+}
+addEventListener('beforeunload', e => { if (offen.size) e.preventDefault(); });
+
+async function laden() {
+  const d = await api('alles');
+  ich = d.ich;
+  const da = new Set(d.schilder.map(s => s.id));
+  for (const id of [...schilder.keys()]) if (!da.has(id) && !offen.has(id) && id !== neuId) schilder.delete(id);
+  for (const s of d.schilder) if (!offen.has(s.id) && !(zug && zug.id === s.id)) schilder.set(s.id, s);
+  if (aktiv && !schilder.has(aktiv)) aktiv = null;
+  if (d.bild !== bildVersion) await ladeBild(d.bild);
+  alles(); if (!offen.size) stand('Alles gespeichert');
+}
+let quelle;
+function verbinden() {
+  if (quelle) quelle.close();
+  quelle = new EventSource('/api/live?client=' + CLIENT);
+  const bei = (art, f) => quelle.addEventListener(art, e => f(JSON.parse(e.data)));
+  quelle.onopen = () => laden().catch(() => {});
+  quelle.onerror = () => {
+    if (!offen.size) stand('Verbindung unterbrochen …', true);
+    if (quelle.readyState === 2) setTimeout(() => { if ($('login').hidden) verbinden(); }, 4000);
+  };
+  bei('online', n => $('online').textContent = [...new Set([ich, ...n])].join(', '));
+  bei('schild', s => { if (offen.has(s.id) || (zug && zug.id === s.id)) return; schilder.set(s.id, s); alles(); });
+  bei('weg', ({ id }) => { if (zug && zug.id === id) zug = null; offen.delete(id); schilder.delete(id); if (aktiv === id) aktiv = null; alles(); });
+  bei('bild', d => { ladeBild(d.version); melden(d.von + ' hat ein neues Kartenfoto hochgeladen.'); });
+  bei('neuladen', () => laden().catch(() => {}));
+}
+function ladeBild(v) {
+  return new Promise(ok => {
+    const img = $('bild'), erst = bildVersion === null;
+    img.onload = () => {
+      bildVersion = v; H = B * img.naturalHeight / img.naturalWidth;
+      img.style.width = B + 'px'; img.style.height = H + 'px';
+      if (erst) ganz(); else alles(); ok();
+    };
+    img.onerror = () => { melden('Das Kartenfoto konnte nicht geladen werden.'); ok(); };
+    img.src = '/api/bild?v=' + v;
+  });
+}
+
+/* ---------- Rückgängig ---------- */
+const verlauf = [];
+function schritt(id, vorher) { verlauf.push({ id, vorher }); if (verlauf.length > 100) verlauf.shift(); $('zurueck').disabled = false; }
+function zurueck() {
+  const v = verlauf.pop(); if (!v) return;
+  $('zurueck').disabled = !verlauf.length; neuId = null;
+  if (v.vorher) { schilder.set(v.id, v.vorher); aktiv = v.id; } else { schilder.delete(v.id); if (aktiv === v.id) aktiv = null; }
+  merken(v.id, true); alles();
+}
+
+/* ---------- Zeichnen ---------- */
+const mess = document.createElement('canvas').getContext('2d');
+const schrift = (a, gr) => `${a.kursiv ? 'italic ' : ''}600 ${gr}px Barlow, "Arial Narrow", Arial, sans-serif`;
+function masse(s) {
+  const a = ART[s.typ], g = s.groesse;
+  mess.font = schrift(a, 100);
+  const w = mess.measureText(s.text || ' ').width * g / 100;
+  return a.tafel ? { w: w + g * .9, h: g * 1.45 } : { w, h: g * 1.2 };
+}
+function el(n, at, ...k) { const e = document.createElementNS(NS, n); for (const i in at) e.setAttribute(i, at[i]); e.append(...k); return e; }
+function zeichneSchilder() {
+  const teile = [];
+  for (const s of schilder.values()) {
+    const a = ART[s.typ], m = masse(s), g = s.groesse;
+    const n = el('g', { class: 'schild', 'data-id': s.id, transform: `translate(${s.x * B} ${s.y * H}) rotate(${s.drehung})` });
+    n.append(el('rect', { x: -m.w / 2, y: -m.h / 2, width: m.w, height: m.h, rx: a.tafel ? g * .18 : 0,
+      fill: a.tafel || 'transparent', stroke: a.rand || 'none', 'stroke-width': g * .08 }));
+    if (a.punkt) n.append(el('circle', { cx: 0, cy: -g * .95, r: g * .26, fill: '#fff', stroke: '#101a17', 'stroke-width': g * .12 }));
+    const at = { 'text-anchor': 'middle', y: g * .35, 'font-size': g, fill: a.farbe };
+    if (a.kursiv) at['font-style'] = 'italic';
+    if (!a.tafel) Object.assign(at, { stroke: '#101a17', 'stroke-width': g * .2, 'stroke-linejoin': 'round', 'paint-order': 'stroke' });
+    n.append(el('text', at, s.text)); teile.push(n);
+  }
+  $('schilder').replaceChildren(...teile);
+}
+function zeichneGriffe() {
+  const s = schilder.get(aktiv), z = $('griffe');
+  if (!s) return z.replaceChildren();
+  const m = masse(s), p = 1 / sicht.s, r = 6 * p, oben = -m.h / 2 - (ART[s.typ].punkt ? s.groesse * .7 : 0) - r, arm = oben - 30 * p;
+  z.replaceChildren(el('g', { transform: `translate(${s.x * B} ${s.y * H}) rotate(${s.drehung})` },
+    el('rect', { x: -m.w / 2 - r, y: oben, width: m.w + 2 * r, height: m.h / 2 + r - oben, fill: 'none', stroke: '#ffcc1a', 'stroke-width': 2 * p, 'pointer-events': 'none' }),
+    el('line', { x1: 0, y1: oben, x2: 0, y2: arm, stroke: '#ffcc1a', 'stroke-width': 2 * p }),
+    el('circle', { cx: 0, cy: arm, r: 18 * p, fill: 'transparent', 'data-griff': 1, style: 'cursor:grab' }),
+    el('circle', { cx: 0, cy: arm, r: 8 * p, fill: '#ffcc1a', stroke: '#000', 'stroke-width': 1.5 * p, 'pointer-events': 'none' })));
+}
+function ansicht() {
+  const { x, y, s } = sicht;
+  $('welt').setAttribute('transform', `translate(${x} ${y}) scale(${s})`);
+  $('bild').style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  zeichneGriffe();
+}
+function felder() {
+  const s = schilder.get(aktiv); $('auswahl').hidden = !s; if (!s) return;
+  if (document.activeElement !== $('fText')) $('fText').value = s.text;
+  $('fGr').value = s.groesse; $('oGr').textContent = s.groesse.toLocaleString('de');
+  $('fDr').value = Math.round(s.drehung); $('oDr').textContent = Math.round(s.drehung) + '°';
+}
+function zeichneListe() {
+  const q = $('suche').value.trim().toLowerCase();
+  const l = [...schilder.values()].filter(s => s.text.toLowerCase().includes(q)).sort((a, b) => a.text.localeCompare(b.text, 'de'));
+  $('liste').replaceChildren(...l.map(s => {
+    const b = document.createElement('button'); b.textContent = s.text || '(leer)'; b.title = ART[s.typ].name;
+    b.setAttribute('aria-current', s.id === aktiv);
+    b.onclick = () => { waehle(s.id); zeige(s); };
+    const li = document.createElement('li'); li.append(b); return li;
+  }));
+  $('leer').hidden = l.length > 0;
+  $('leer').textContent = schilder.size ? 'Nichts gefunden.' : 'Noch keine Beschriftungen. Wähle oben eine Art und klick auf die Karte.';
+}
+function alles() { zeichneSchilder(); ansicht(); felder(); zeichneListe(); }
+
+/* ---------- Ansicht ---------- */
+const masseB = () => $('buehne').getBoundingClientRect();
+function ganz() { const r = masseB(), s = Math.min(r.width / B, r.height / H) * .97; sicht = { s, x: (r.width - B * s) / 2, y: (r.height - H * s) / 2 }; alles(); }
+function zoom(f, px, py) {
+  const s = Math.min(40, Math.max(.15, sicht.s * f)); f = s / sicht.s;
+  sicht = { s, x: px - (px - sicht.x) * f, y: py - (py - sicht.y) * f }; ansicht();
+}
+function zeige(k) {
+  const r = masseB(), s = Math.max(sicht.s, 2.5 * Math.min(r.width / B, r.height / H));
+  sicht = { s, x: r.width / 2 - k.x * B * s, y: r.height / 2 - k.y * H * s }; ansicht();
+}
+const ort = e => { const r = masseB(); return { px: e.clientX - r.left, py: e.clientY - r.top }; };
+const karte = (px, py) => ({ x: (px - sicht.x) / sicht.s, y: (py - sicht.y) / sicht.s });
+const klemm = v => Math.min(1, Math.max(0, v));
+const winkel = w => { w = ((w + 180) % 360 + 360) % 360 - 180; return w; };
+const lesbar = w => { w = winkel(w); return w > 90 ? w - 180 : w < -90 ? w + 180 : w; };
+
+/* ---------- Auswahl und Werkzeug ---------- */
+let neuId = null; // frisch gesetzt, Text noch nicht bestätigt
+function waehle(id) {
+  if (document.activeElement === $('fText')) $('fText').blur();
+  aktiv = id; alles();
+}
+function nimm(w) {
+  werkzeug = w; $('buehne').classList.toggle('setzt', !!w);
+  for (const b of $('arten').children) b.setAttribute('aria-pressed', b.dataset.art === w);
+  $('hinweis').hidden = !w;
+  $('hinweis').textContent = w === 'strasse' || w === 'wasser' ? 'Klick auf die Karte oder zieh entlang, um gleich zu drehen' : 'Klick auf die Karte';
+}
+function setze(a, b) {
+  const t = werkzeug, A = ART[t], lang = Math.hypot(b.px - a.px, b.py - a.py) > 14;
+  const p = karte(lang ? (a.px + b.px) / 2 : a.px, lang ? (a.py + b.py) / 2 : a.py);
+  const dreh = lang && (t === 'strasse' || t === 'wasser') ? lesbar(Math.atan2(b.py - a.py, b.px - a.px) * 180 / Math.PI) : 0;
+  const letzte = [...schilder.values()].filter(s => s.typ === t).pop();
+  const s = { id: crypto.randomUUID(), typ: t, text: A.neu, x: klemm(p.x / B), y: klemm(p.y / H), drehung: dreh, groesse: letzte ? letzte.groesse : A.gr };
+  schilder.set(s.id, s); schritt(s.id, null); nimm(null); neuId = s.id; waehle(s.id); merken(s.id);
+  $('fText').value = s.text; $('fText').focus(); $('fText').select();
+}
+function aendern(feld) { // eine Änderung, ein Rückgängig-Schritt
+  const s = schilder.get(aktiv); if (!s) return;
+  schilder.set(s.id, { ...s, ...feld }); merken(s.id);
+}
+function loeschen() {
+  const s = schilder.get(aktiv); if (!s) return;
+  schritt(s.id, s); schilder.delete(s.id); aktiv = null; merken(s.id, true); alles();
+}
+
+/* ---------- Maus und Finger ---------- */
+let zug = null; const finger = new Map();
+const buehne = $('buehne');
+buehne.addEventListener('pointerdown', e => {
+  if (e.target.closest('#zoom') || e.button > 1) return;
+  const o = ort(e); finger.set(e.pointerId, o); buehne.setPointerCapture(e.pointerId);
+  if (finger.size === 2) { zurueckZug(); const [a, b] = [...finger.values()]; zug = { art: 'zwei', d: Math.hypot(a.px - b.px, a.py - b.py), mx: (a.px + b.px) / 2, my: (a.py + b.py) / 2 }; return; }
+  if (finger.size > 2) return;
+  if (document.activeElement !== document.body) document.activeElement.blur();
+  e.preventDefault();
+  if (werkzeug && e.button === 0) { zug = { art: 'neu', start: o, jetzt: o }; return; }
+  const sch = e.target.closest('.schild');
+  if (e.target.dataset.griff) { const s = schilder.get(aktiv); zug = { art: 'dreh', id: aktiv, vorher: s }; }
+  else if (sch && e.button === 0) { const id = sch.dataset.id; waehle(id); zug = { art: 'schild', id, start: o, vorher: schilder.get(id) }; }
+  else { zug = { art: 'karte', start: o, x: sicht.x, y: sicht.y }; buehne.classList.add('zieht'); }
+});
+function zurueckZug() { if (zug && zug.vorher) { schilder.set(zug.id, zug.vorher); alles(); } $('griffe').querySelector('.spur')?.remove(); zug = null; }
+buehne.addEventListener('pointermove', e => {
+  if (!finger.has(e.pointerId)) return;
+  const o = ort(e); finger.set(e.pointerId, o); if (!zug) return;
+  if (zug.art === 'zwei') {
+    const [a, b] = [...finger.values()], d = Math.hypot(a.px - b.px, a.py - b.py), mx = (a.px + b.px) / 2, my = (a.py + b.py) / 2;
+    sicht.x += mx - zug.mx; sicht.y += my - zug.my; zoom(d / (zug.d || 1), mx, my); Object.assign(zug, { d, mx, my }); return;
+  }
+  if (zug.art === 'karte') { zug.weit ||= Math.hypot(o.px - zug.start.px, o.py - zug.start.py) > 4; sicht.x = zug.x + o.px - zug.start.px; sicht.y = zug.y + o.py - zug.start.py; return ansicht(); }
+  if (zug.art === 'neu') {
+    zug.jetzt = o; const a = karte(zug.start.px, zug.start.py), b = karte(o.px, o.py);
+    if (werkzeug === 'strasse' || werkzeug === 'wasser') $('griffe').replaceChildren(el('line', { class: 'spur', x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: '#ffcc1a', 'stroke-width': 3 / sicht.s }));
+    return;
+  }
+  const v = zug.vorher; let n;
+  if (zug.art === 'schild') {
+    const dx = o.px - zug.start.px, dy = o.py - zug.start.py;
+    if (!zug.weit && Math.hypot(dx, dy) < 4) return;
+    n = { ...v, x: klemm(v.x + dx / sicht.s / B), y: klemm(v.y + dy / sicht.s / H) };
+  } else {
+    const p = karte(o.px, o.py); let w = Math.atan2(p.y - v.y * H, p.x - v.x * B) * 180 / Math.PI + 90;
+    if (e.shiftKey) w = Math.round(w / 15) * 15; n = { ...v, drehung: winkel(w) };
+  }
+  zug.weit = true; schilder.set(zug.id, n); zeichneSchilder(); zeichneGriffe(); felder();
+});
+function ende(e) {
+  if (!finger.delete(e.pointerId)) return;
+  buehne.classList.remove('zieht'); const z = zug; zug = null; if (!z) return;
+  if (e.type === 'pointercancel') { if (z.vorher) schilder.set(z.id, z.vorher); return alles(); }
+  if (z.art === 'neu') return setze(z.start, z.jetzt);
+  if (z.art === 'karte' && !z.weit && aktiv) return waehle(null);
+  if (z.vorher && z.weit) { schritt(z.id, z.vorher); merken(z.id, true); }
+}
+buehne.addEventListener('pointerup', ende); buehne.addEventListener('pointercancel', ende);
+buehne.addEventListener('wheel', e => { e.preventDefault(); const o = ort(e); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .01 : .0015)), o.px, o.py); }, { passive: false });
+buehne.addEventListener('dblclick', () => { if (aktiv) { $('fText').focus(); $('fText').select(); } });
+addEventListener('resize', ansicht);
+
+/* ---------- Tastatur ---------- */
+addEventListener('keydown', e => {
+  if (!$('login').hidden) return;
+  const tippt = /^(text|search|password)$/.test(e.target.type || '');
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !tippt) { e.preventDefault(); return zurueck(); }
+  if (e.key === 'Escape') { if (werkzeug) { zurueckZug(); return nimm(null); } if (tippt) return e.target.blur(); return waehle(null); }
+  if (tippt || !aktiv || e.target.type === 'range') return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return loeschen(); }
+  const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (k) {
+    e.preventDefault(); const s = schilder.get(aktiv), w = (e.shiftKey ? 10 : 1) / sicht.s; if (!e.repeat) schritt(s.id, s);
+    aendern({ x: klemm(s.x + k[0] * w / B), y: klemm(s.y + k[1] * w / H) }); alles();
+  }
+});
+
+/* ---------- Seitenleiste ---------- */
+for (const [k, a] of Object.entries(ART)) {
+  const b = document.createElement('button'), m = document.createElement('span');
+  m.className = 'muster m-' + k; m.textContent = a.muster; m.setAttribute('aria-hidden', 'true');
+  b.dataset.art = k; b.setAttribute('aria-pressed', false); b.append(m, a.name);
+  b.onclick = () => { if (aktiv) waehle(null); nimm(werkzeug === k ? null : k); }; $('arten').append(b);
+}
+let vorText = null;
+$('fText').onfocus = () => vorText = schilder.get(aktiv);
+$('fText').oninput = e => { aendern({ text: e.target.value }); zeichneSchilder(); zeichneGriffe(); zeichneListe(); };
+$('fText').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('fText').onblur = () => {
+  const v = vorText; vorText = null; if (!v) return;
+  const s = schilder.get(v.id), frisch = neuId === v.id; neuId = null; if (!s) return;
+  if (!s.text.trim()) { if (frisch) { schilder.delete(s.id); aktiv = null; verlauf.pop(); $('zurueck').disabled = !verlauf.length; } else { schilder.set(s.id, { ...s, text: v.text }); melden('Ein Text darf nicht leer sein. Zum Entfernen gibt es „Löschen“.'); } merken(s.id, true); setTimeout(alles); }
+  else if (s.text !== v.text && !frisch) schritt(s.id, v);
+};
+for (const [id, f] of [['fGr', 'groesse'], ['fDr', 'drehung']]) {
+  let vor = null;
+  $(id).oninput = e => { vor ||= schilder.get(aktiv); aendern({ [f]: +e.target.value }); zeichneSchilder(); zeichneGriffe(); felder(); };
+  $(id).onchange = () => { if (vor) schritt(vor.id, vor); vor = null; };
+}
+$('kopie').onclick = () => {
+  const s = schilder.get(aktiv); if (!s) return; const d = 24 / sicht.s;
+  const n = { ...s, id: crypto.randomUUID(), x: klemm(s.x + d / B), y: klemm(s.y + d / H) };
+  schilder.set(n.id, n); schritt(n.id, null); waehle(n.id); merken(n.id, true);
+};
+$('weg').onclick = loeschen; $('zurueck').onclick = zurueck; $('suche').oninput = zeichneListe;
+const mitte = f => { const r = masseB(); zoom(f, r.width / 2, r.height / 2); };
+$('zPlus').onclick = () => mitte(1.5); $('zMinus').onclick = () => mitte(1 / 1.5); $('zAlles').onclick = ganz;
+function hell(v) { $('hell').value = v; $('oHell').textContent = v + ' %'; $('bild').style.filter = +v === 100 ? '' : `brightness(${v}%)`; }
+$('hell').oninput = e => { hell(e.target.value); try { localStorage.setItem('hell', e.target.value); } catch {} };
+try { hell(localStorage.getItem('hell') || 100); } catch {}
+
+/* ---------- Dateien ---------- */
+function speichereDatei(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+const alsBlob = (c, typ, q) => new Promise((ok, nein) => c.toBlob(b => b ? ok(b) : nein(new Error('Das Bild konnte nicht erstellt werden.')), typ, q));
+const heute = () => new Date().toLocaleDateString('sv');
+async function beschaeftigt(b, f) { b.disabled = true; try { await f(); } catch (e) { melden(e.message); } finally { b.disabled = false; } }
+$('neuBild').onclick = () => $('dBild').click();
+$('dBild').onchange = e => {
+  const d = e.target.files[0]; e.target.value = ''; if (!d) return;
+  beschaeftigt($('neuBild'), async () => {
+    melden('Das Foto wird hochgeladen …');
+    const i = await createImageBitmap(d).catch(() => { throw new Error('Diese Datei ist kein lesbares Bild.'); });
+    const f = Math.min(1, 4096 / Math.max(i.width, i.height)), c = document.createElement('canvas');
+    c.width = Math.round(i.width * f); c.height = Math.round(i.height * f);
+    const g = c.getContext('2d', { alpha: false }); g.drawImage(i, 0, 0, c.width, c.height);
+    let b = await alsBlob(c, 'image/webp', .88); if (b.type !== 'image/webp') b = await alsBlob(c, 'image/jpeg', .9);
+    const r = await api('bild', { method: 'POST', body: b, headers: { 'content-type': b.type } });
+    await ladeBild(r.version); melden('Neues Kartenfoto ist da. Alle Beschriftungen bleiben an ihrem Platz.');
+  });
+};
+$('png').onclick = () => beschaeftigt($('png'), async () => {
+  const img = $('bild'), c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext('2d'), k = c.width / B;
+  g.filter = img.style.filter || 'none'; g.drawImage(img, 0, 0); g.filter = 'none';
+  g.scale(k, k); g.textAlign = 'center'; g.lineJoin = 'round';
+  for (const s of schilder.values()) {
+    const a = ART[s.typ], m = masse(s), q = s.groesse;
+    g.save(); g.translate(s.x * B, s.y * H); g.rotate(s.drehung * Math.PI / 180);
+    if (a.tafel) { g.beginPath(); g.roundRect(-m.w / 2, -m.h / 2, m.w, m.h, q * .18); g.fillStyle = a.tafel; g.fill(); g.strokeStyle = a.rand; g.lineWidth = q * .08; g.stroke(); }
+    if (a.punkt) { g.beginPath(); g.arc(0, -q * .95, q * .26, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#101a17'; g.lineWidth = q * .12; g.stroke(); }
+    g.font = schrift(a, q);
+    if (!a.tafel) { g.strokeStyle = '#101a17'; g.lineWidth = q * .2; g.strokeText(s.text, 0, q * .35); }
+    g.fillStyle = a.farbe; g.fillText(s.text, 0, q * .35); g.restore();
+  }
+  speichereDatei(await alsBlob(c, 'image/png'), `Karte_${heute()}.png`);
+});
+$('sichern').onclick = () => speichereDatei(new Blob([JSON.stringify({ schilder: [...schilder.values()] }, null, 1)], { type: 'application/json' }), `Karte_Sicherung_${heute()}.json`);
+$('einspielen').onclick = () => $('dJson').click();
+$('dJson').onchange = e => {
+  const d = e.target.files[0]; e.target.value = ''; if (!d) return;
+  beschaeftigt($('einspielen'), async () => {
+    let j; try { j = JSON.parse(await d.text()); } catch { throw new Error('Das ist keine Sicherung aus diesem Editor.'); }
+    const r = await api('import', alsJson('POST', j)); melden(r.anzahl + ' Beschriftungen eingespielt.');
+  });
+};
+$('abmelden').onclick = async () => { await api('logout', { method: 'POST' }).catch(() => {}); location.reload(); };
+
+/* ---------- Login und Start ---------- */
+function zeigeLogin() { if (!$('login').hidden) return; if (quelle) quelle.close(); $('login').hidden = false; try { $('lName').value = localStorage.getItem('name') || ''; } catch {} ($('lName').value ? $('lPw') : $('lName')).focus(); }
+$('login').querySelector('form').onsubmit = e => {
+  e.preventDefault(); $('loginFehler').hidden = true;
+  const b = e.target.querySelector('button'); b.disabled = true;
+  api('login', alsJson('POST', { name: $('lName').value, passwort: $('lPw').value }))
+    .then(d => { try { localStorage.setItem('name', d.name); } catch {} $('login').hidden = true; $('lPw').value = ''; return start(); })
+    .catch(f => { $('loginFehler').textContent = f.message; $('loginFehler').hidden = false; })
+    .finally(() => b.disabled = false);
+};
+async function start() {
+  await Promise.all(['600 20px Barlow', 'italic 600 20px Barlow', '500 16px Barlow'].map(f => document.fonts.load(f))).catch(() => {});
+  try { await laden(); verbinden(); if (offen.size) leeren(); }
+  catch (e) { if (e.status !== 401) { stand('Server nicht erreichbar, versuche es erneut …', true); setTimeout(start, 4000); } }
+}
+start();
+</script>
+</body>
+</html>

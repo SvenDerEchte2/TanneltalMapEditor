@@ -1,0 +1,25 @@
+# Render liest diese Datei und legt Server + Datenbank automatisch an.
+databases:
+  - name: karten-db
+    plan: free          # läuft nach 30 Tagen ab. Dauerhaft: 0.1c-256mb
+    region: frankfurt
+    ipAllowList: []     # nur von Render aus erreichbar
+
+services:
+  - type: web
+    name: karten-editor
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: karten-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: EDITOR_PASSWORT   # fragt Render beim Einrichten ab
+        sync: false
